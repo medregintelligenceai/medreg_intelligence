@@ -1,8 +1,8 @@
 require('dotenv').config();
-const express = require('express'), cors = require('cors'), nodemailer = require('nodemailer'), crypto = require('crypto');
-const { GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
-if (!GMAIL_USER || !GMAIL_APP_PASSWORD || GMAIL_APP_PASSWORD === 'xxxx') {
-  console.error('Set GMAIL_USER and GMAIL_APP_PASSWORD in .env'); process.exit(1);
+const express = require('express'), cors = require('cors'), crypto = require('crypto');
+const { BREVO_API_KEY, GMAIL_USER } = process.env;
+if (!BREVO_API_KEY || !GMAIL_USER) {
+  console.error('Set BREVO_API_KEY and GMAIL_USER in .env'); process.exit(1);
 }
 const app = express(), otps = new Map(), lastSent = new Map();
 let sent = [];
@@ -10,7 +10,17 @@ app.use(cors());
 app.use(express.json({ limit: '5kb' }));
 app.use(express.static(__dirname));
 app.get('/', (req, res) => res.sendFile(__dirname + '/MedReg_Intelligence.html'));
-const mail = nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, '') } });
+async function sendMail({ to, subject, text, html }) {
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'MedReg Intelligence', email: GMAIL_USER },
+      to: [{ email: to }], subject, textContent: text, htmlContent: html
+    })
+  });
+  if (!r.ok) throw new Error('Brevo ' + r.status + ': ' + await r.text());
+}
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const clean = v => String(v || '').trim().toLowerCase();
 const fail = (res, code, error) => res.status(code).json({ ok: false, error });
@@ -24,8 +34,7 @@ app.post('/send-otp', async (req, res) => {
   lastSent.set(email, now); sent.push(now);
   const otp = String(crypto.randomInt(100000, 1000000));
   try {
-    await mail.sendMail({
-      from: `"MedReg Intelligence" <${GMAIL_USER}>`, to: email,
+    await sendMail({ to: email,
       subject: 'MedReg Intelligence - Your OTP Code',
       text: `Your MedReg Intelligence OTP is ${otp}. It expires in 10 minutes.`,
       html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #e5e7eb">
@@ -38,7 +47,7 @@ app.post('/send-otp', async (req, res) => {
     res.json({ ok: true });
   } catch (e) {
     console.error('Mail error:', e.message); lastSent.delete(email);
-    fail(res, 500, 'Email could not be sent. Check the App Password in .env.');
+    fail(res, 500, 'Email could not be sent. Try again later.');
   }
 });
 
