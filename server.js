@@ -5,10 +5,11 @@ if (!GMAIL_USER || !GMAIL_APP_PASSWORD || GMAIL_APP_PASSWORD === 'xxxx') {
   console.error('Set GMAIL_USER and GMAIL_APP_PASSWORD in .env'); process.exit(1);
 }
 const app = express(), otps = new Map(), lastSent = new Map();
-let sent = []; // send times, for an hourly cap
-// "null" is the origin of an HTML file opened from disk
-app.use(cors({ origin: ['null', 'http://localhost:3000', 'http://127.0.0.1:5500'] }));
+let sent = [];
+app.use(cors());
 app.use(express.json({ limit: '5kb' }));
+app.use(express.static(__dirname));
+app.get('/', (req, res) => res.sendFile(__dirname + '/MedReg_Intelligence.html'));
 const mail = nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, '') } });
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const clean = v => String(v || '').trim().toLowerCase();
@@ -51,4 +52,5 @@ app.post('/verify-otp', (req, res) => {
   otps.delete(email); res.json({ ok: true });
 });
 
-app.listen(3000, '127.0.0.1', () => console.log('OTP server on http://localhost:3000'));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => console.log('MedReg server on port ' + PORT));
