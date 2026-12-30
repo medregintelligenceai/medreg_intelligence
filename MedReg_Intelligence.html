@@ -203,4 +203,26 @@ function aiExcel(){const x=aiX();let csv='Document,Status,Expiry,Reason\n';
 function aiWhats(){const x=aiX();window.open('https://wa.me/?text='+encodeURIComponent(
   'MedReg Report: '+x.name+' '+x.model+' - '+x.res.ai.decision+'\n'+x.res.ai.summary_en))}
 </script>
+  <script>
+/* Back button for wizard steps */
+function addBackBtn(){
+  const btns=[...document.querySelectorAll('button')];
+  const cont=btns.find(b=>b.textContent.trim()==='Continue');
+  if(!cont||document.getElementById('backBtn'))return;
+  const back=document.createElement('button');
+  back.id='backBtn';
+  back.className=cont.className;
+  back.textContent='← Back';
+  back.style.marginRight='8px';
+  back.onclick=()=>{
+    if(typeof w!=='undefined'&&typeof w.step==='number'){
+      w.step=Math.max(0,w.step-1);
+    }
+    page();
+  };
+  cont.parentNode.insertBefore(back,cont);
+}
+new MutationObserver(addBackBtn).observe(document.body,{childList:true,subtree:true});
+addBackBtn();
+</script>
 </body></html>
