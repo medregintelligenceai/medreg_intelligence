@@ -110,4 +110,96 @@ function report(){const x=list[sel]?.res?list[sel]:list.find(y=>y.res);if(!x)ret
 $('#m').innerHTML=`<div id="rep" class="c space-y-3">${logo}<h2>Pre-submission screening: ${esc(x.name)} ${esc(x.model)}</h2><p>${esc(x.mfr)} · Class ${x.cls} · ${x.at}</p><div class="text-4xl font-bold" style="color:${col}">${r.score}/100</div><div class="h-3 bg-gray-200"><div class="h-3" style="width:${r.score}%;background:${col}"></div></div>${badge(r.verdict)}<div class="max-w-md mx-auto"><canvas id="rd"></canvas></div><table class="w-full text-sm"><tr><th>Document</th><th>Result</th><th>Finding</th></tr>${r.rows.map(a=>`<tr><td>${a.n}</td><td>${badge(a.s>=80?'PASS':a.s>=50?'WARNING':'FAIL')} ${a.s}</td><td>${esc(a.why)}</td></tr>`).join('')}</table><p><b>Manual checks:</b> ${['Serial','Lot','Warranty','Sign/Seal'].map((t,i)=>t+': '+(r.v[i]?'confirmed':'not confirmed')).join(' | ')}</p><b>Top fixes</b><ol class="list-decimal pl-5">${r.rows.filter(a=>a.s<80).sort((a,b)=>b.crit-a.crit||a.s-b.s).slice(0,5).map(a=>`<li>${a.n}: ${esc(a.why)}</li>`).join('')||'<li>No gaps flagged by keyword rules.</li>'}</ol><p class="text-xs">Automated keyword screening only. It is not a CDSCO, FDA or EU notified body decision and this product is not affiliated with them. A qualified RA/QA professional must review every document.</p></div>${me.role[0]==='V'?'<p>Download is locked for your role.</p>':`<button class="b" onclick="log('Report download');print()">Download / Print PDF Report</button>`}`;
 new Chart($('#rd'),{type:'radar',data:{labels:r.labels||['Documentation','Risk','Electrical & EMC','Performance & SW','Bio & sterility','Clinical','QMS'],datasets:[{label:'Score (N/A shown as blank)',data:r.axes,borderColor:'#8B1E24',backgroundColor:'#8B1E2433'}]},options:{animation:false,scales:{r:{min:0,max:100}}}})}
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';login();
-</script></body></html>
+</script>
+<script>
+/* ===== MedReg AI Patch: Gemini verification ===== */
+const _origRead=read,_origScan=scan,_origReport=report;
+const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+document.addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(f&&f.type.startsWith('image/')){w.photoFile={name:f.name,mimeType:f.type,kind:'photo',data:await b64(f)};
+    toast('Photo ready. AI label/serial check pannum.');}
+},true);
+
+read=async function(i,f){
+  if(!f)return;
+  await _origRead(i,f);
+  try{
+    const data=await b64(f);
+    w.docs[i]={...(w.docs[i]||{}),file:f.name,mimeType:f.type||'application/pdf',kind:'document',data};
+    toast('AI instant check: '+esc(f.name)+' ...');
+    const r=await api('/api/verify',{mode:'instant',
+      device:{deviceName:D[w.type][0],model:w.model,manufacturer:w.mfr,deviceClass:D[w.type][1]},
+      files:[{name:f.name,mimeType:f.type||'application/pdf',kind:'document',data}]});
+    if(r.ok){const d=(r.result.documents||[])[0]||{};
+      w.docs[i].ai=d;
+      toast('Instant check: <b>'+esc(d.status||r.result.decision)+'</b> '+esc(d.reason_ta||d.reason_en||''));
+    }else toast('AI check failed: '+esc(r.error||''));
+  }catch(e){toast('AI instant check mudiyala. Scan la marubadiyum try pannum.')}
+  page();
+};
+
+scan=async function(){
+  const files=Object.values(w.docs||{}).filter(d=>d&&d.data)
+    .map(d=>({name:d.file,mimeType:d.mimeType||'application/pdf',kind:'document',data:d.data}));
+  if(w.photoFile)files.push(w.photoFile);
+  if(!files.length){toast('AI check ku document/photo upload pannunga. Sample documents ku rule scan mattum dhaan.');return _origScan()}
+  toast('🤖 AI verification nadakudhu... 30-60 sec wait pannunga');
+  try{
+    const r=await api('/api/verify',{mode:'full',
+      device:{deviceName:D[w.type][0],model:w.model,manufacturer:w.mfr,deviceClass:D[w.type][1],intendedUse:w.use},
+      files});
+    if(!r.ok)throw new Error(r.error||'AI failed');
+    _origScan();
+    const x=list[0];x.res.ai=r.result;
+    if(r.result.decision==='REJECTED'){x.res.verdict='REJECTED - FIX AND APPLY';x.status='Fix Needed'}
+    if(r.result.decision==='SELECTED'&&x.res.score>=80)x.res.verdict='SELECTED - READY TO APPLY';
+    if(r.result.decision==='RETAKE_PHOTO')x.res.verdict='RETAKE PHOTO';
+    save('list',list);log('Gemini AI: '+r.result.decision);report();
+  }catch(e){toast('AI verification failed: '+esc(e.message)+'. Rule scan result kaatren.');_origScan()}
+};
+
+function aiX(){return list[sel]?.res?list[sel]:list.find(y=>y.res)}
+function aiHtml(x){const a=x.res.ai;if(!a)return'';
+  let h='<div class="c space-y-2"><h2>🤖 AI Verification: '+esc(a.decision)+'</h2>';
+  h+='<p>'+esc(a.summary_en)+'</p><p>'+esc(a.summary_ta)+'</p>';
+  if(a.extracted)h+='<p><b>Model:</b> '+esc(a.extracted.model)+' | <b>Manufacturer:</b> '+esc(a.extracted.manufacturer)+' | <b>Serial:</b> '+esc(a.extracted.serial)+'<br><b>Markings:</b> '+esc((a.extracted.markings||[]).join(', '))+'</p>';
+  h+='<table class="w-full text-sm"><tr><th>Document</th><th>Status</th><th>Expiry</th><th>Reason</th></tr>';
+  (a.documents||[]).forEach(d=>{h+='<tr><td>'+esc(d.name)+'</td><td>'+esc(d.status)+'</td><td>'+esc(d.expiry_date)+'</td><td>'+esc(d.reason_en)+'<br>'+esc(d.reason_ta)+'</td></tr>'});
+  h+='</table>';
+  if((a.missing_documents||[]).length)h+='<p><b>Missing:</b> '+esc(a.missing_documents.join(', '))+'</p>';
+  const qr='https://api.qrserver.com/v1/create-qr-code/?size=130x130&data='+encodeURIComponent('MedReg | '+x.name+' | '+x.model+' | '+a.decision+' | '+x.at);
+  h+='<img src="'+qr+'"><br><small>QR scan panna report details theriyum</small><br>';
+  h+='<button class="b" onclick="aiEmail()">📧 Email Report + Calendar Alert</button> ';
+  h+='<button class="b" onclick="aiExcel()">📊 Excel</button> ';
+  h+='<button class="b" onclick="aiWhats()">💬 WhatsApp</button> ';
+  h+='<button class="b" onclick="print()">📦 Inspection Pack PDF</button></div>';
+  return h}
+
+report=function(){_origReport();const x=aiX();
+  if(x&&x.res.ai)$('#m').insertAdjacentHTML('beforeend',aiHtml(x))};
+
+function aiIcs(x){const al=(x.res.ai.expiry_alerts||[]).filter(a=>a.expiry_date);if(!al.length)return null;
+  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//MedReg//EN\r\n';
+  al.forEach((a,i)=>{s+='BEGIN:VEVENT\r\nUID:medreg-'+Date.now()+'-'+i+'@medreg\r\nDTSTART;VALUE=DATE:'+a.expiry_date.replace(/-/g,'')+'\r\nSUMMARY:Expiry: '+a.document+' ('+x.name+')\r\n';
+    [90,30,7].forEach(d=>{s+='BEGIN:VALARM\r\nTRIGGER:-P'+d+'D\r\nACTION:DISPLAY\r\nDESCRIPTION:Expiry in '+d+' days: '+a.document+'\r\nEND:VALARM\r\n'});
+    s+='END:VEVENT\r\n'});
+  s+='END:VCALENDAR';return{name:'Expiry_Alerts.ics',content:btoa(unescape(encodeURIComponent(s)))}}
+
+async function aiEmail(){const x=aiX(),atts=[];const ics=aiIcs(x);if(ics)atts.push(ics);
+  toast('Report email anuppuren...');
+  const r=await api('/api/report',{applicantEmail:me.email,
+    subject:'MedReg Report - '+x.name+' '+x.model+' - '+x.res.ai.decision,
+    html:aiHtml(x)+(ics?'<p><b>Calendar file attached:</b> open panna 90/30/7 days expiry alert varum.</p>':''),
+    text:x.res.ai.decision+' - '+x.res.ai.summary_en,attachments:atts});
+  toast(r.ok?'✅ Report sent to: '+esc((r.sentTo||[]).join(', ')):'❌ '+esc(r.error||'Mail failed'))}
+
+function aiExcel(){const x=aiX();let csv='Document,Status,Expiry,Reason\n';
+  (x.res.ai.documents||[]).forEach(d=>{csv+=[d.name,d.status,d.expiry_date,'"'+String(d.reason_en||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=x.name.replace(/\W+/g,'_')+'_'+x.model+'_Report.csv';a.click()}
+
+function aiWhats(){const x=aiX();window.open('https://wa.me/?text='+encodeURIComponent(
+  'MedReg Report: '+x.name+' '+x.model+' - '+x.res.ai.decision+'\n'+x.res.ai.summary_ta))}
+</script>
+</body></html>
