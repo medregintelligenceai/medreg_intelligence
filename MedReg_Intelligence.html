@@ -225,4 +225,35 @@ function addBackBtn(){
 new MutationObserver(addBackBtn).observe(document.body,{childList:true,subtree:true});
 addBackBtn();
 </script>
+  <script>
+/* Photo detection fix */
+document.addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f)return;
+  const isImg=f.type.startsWith('image/')||/\.(jpg|jpeg|png|webp|heic)$/i.test(f.name);
+  if(!isImg)return;
+  const data=await new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result.split(',')[1]);
+    r.onerror=rej;
+    r.readAsDataURL(f);
+  });
+  w.photoFile={name:f.name,mimeType:f.type||'image/jpeg',kind:'photo',data};
+  w.photo=f.name;
+  w.photoName=f.name;
+  w.hasPhoto=true;
+  toast('Photo uploaded: '+esc(f.name));
+  fixPhotoText();
+},true);
+
+function fixPhotoText(){
+  if(typeof w==='undefined'||!w.photoFile)return;
+  document.querySelectorAll('*').forEach(el=>{
+    if(el.children.length===0&&el.textContent.trim()==='No photo uploaded.'){
+      el.textContent='Photo uploaded: '+w.photoFile.name;
+    }
+  });
+}
+new MutationObserver(fixPhotoText).observe(document.body,{childList:true,subtree:true});
+</script>
 </body></html>
