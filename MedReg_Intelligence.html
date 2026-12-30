@@ -111,8 +111,7 @@ $('#m').innerHTML=`<div id="rep" class="c space-y-3">${logo}<h2>Pre-submission s
 new Chart($('#rd'),{type:'radar',data:{labels:r.labels||['Documentation','Risk','Electrical & EMC','Performance & SW','Bio & sterility','Clinical','QMS'],datasets:[{label:'Score (N/A shown as blank)',data:r.axes,borderColor:'#8B1E24',backgroundColor:'#8B1E2433'}]},options:{animation:false,scales:{r:{min:0,max:100}}}})}
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';login();
 </script>
-<script>
-<script>
+  <script>
 /* ===== MedReg AI Patch: Gemini verification ===== */
 const _origRead=read,_origScan=scan,_origReport=report;
 const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
@@ -142,7 +141,7 @@ read=async function(i,f){
 
 scan=async function(){
   const files=Object.values(w.docs||{}).filter(d=>d&&d.data)
-    .map(d=>({name:d.file,mimeType:d.mimeType||'application/pdf',kind:'document',data:[STRIPPED]
+    .map(d=>({name:d.file,mimeType:d.mimeType||'application/pdf',kind:'document',data:d.data}));
   if(w.photoFile)files.push(w.photoFile);
   if(!files.length){toast('Upload a document or photo for AI verification. Sample documents run the rule scan only.');return _origScan()}
   toast('AI verification in progress. Please wait 30-60 seconds.');
@@ -203,29 +202,25 @@ function aiExcel(){const x=aiX();let csv='Document,Status,Expiry,Reason\n';
 function aiWhats(){const x=aiX();window.open('https://wa.me/?text='+encodeURIComponent(
   'MedReg Report: '+x.name+' '+x.model+' - '+x.res.ai.decision+'\n'+x.res.ai.summary_en))}
 </script>
-  <script>
+<script>
 /* Back button for wizard steps */
 function addBackBtn(){
   const btns=[...document.querySelectorAll('button')];
-  const cont=btns.find(b=>b.textContent.trim()==='Continue');
+  const cont=btns.find(b=>['Continue','Run rule-engine scan'].includes(b.textContent.trim()));
   if(!cont||document.getElementById('backBtn'))return;
+  if(typeof step==='undefined'||step<=1)return;
   const back=document.createElement('button');
   back.id='backBtn';
   back.className=cont.className;
   back.textContent='← Back';
   back.style.marginRight='8px';
-  back.onclick=()=>{
-    if(typeof w!=='undefined'&&typeof w.step==='number'){
-      w.step=Math.max(0,w.step-1);
-    }
-    page();
-  };
+  back.onclick=()=>{step=Math.max(1,step-1);wizard()};
   cont.parentNode.insertBefore(back,cont);
 }
 new MutationObserver(addBackBtn).observe(document.body,{childList:true,subtree:true});
 addBackBtn();
 </script>
-  <script>
+<script>
 /* Photo detection fix */
 document.addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];
@@ -239,21 +234,9 @@ document.addEventListener('change',async e=>{
     r.readAsDataURL(f);
   });
   w.photoFile={name:f.name,mimeType:f.type||'image/jpeg',kind:'photo',data};
-  w.photo=f.name;
   w.photoName=f.name;
   w.hasPhoto=true;
   toast('Photo uploaded: '+esc(f.name));
-  fixPhotoText();
 },true);
-
-function fixPhotoText(){
-  if(typeof w==='undefined'||!w.photoFile)return;
-  document.querySelectorAll('*').forEach(el=>{
-    if(el.children.length===0&&el.textContent.trim()==='No photo uploaded.'){
-      el.textContent='Photo uploaded: '+w.photoFile.name;
-    }
-  });
-}
-new MutationObserver(fixPhotoText).observe(document.body,{childList:true,subtree:true});
 </script>
 </body></html>
