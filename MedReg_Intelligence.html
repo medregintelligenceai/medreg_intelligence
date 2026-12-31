@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MedReg Intelligence</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>body{background:#F4F5F7;font-family:'Segoe UI',system-ui,sans-serif}.c{background:#fff;border:1px solid #e5e7eb;padding:16px}.b{background:#8B1E24;color:#fff;padding:8px 14px;font-weight:600}.b:hover{background:#A3262A}input,select{border:1px solid #cbd5e1;padding:8px;width:100%}h2{color:#8B1E24;font-weight:700;font-size:1.25rem}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}.side button{display:block;width:100%;text-align:left;color:#fff;padding:10px 16px}.side .on{background:#A3262A}
 @media print{body *{visibility:hidden}#rep,#rep *{visibility:visible}#rep{position:absolute;left:0;top:0;width:100%}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><div id="app"></div><div id="toast" class="hidden fixed top-3 right-3 z-50 bg-white border-l-4 border-[#8B1E24] shadow-lg p-4"></div>
 <script>
@@ -12,8 +12,8 @@ document.head.insertAdjacentHTML('beforeend',`<link rel="icon" type="image/jpeg"
 const logo=`<div class="flex gap-2 items-center bg-white text-[#8B1E24]"><img src="${ICON}" width="52" height="52" alt="MedReg Intelligence logo"><div><b class="text-lg">MedReg Intelligence</b><div class="text-[10px] tracking-widest">SMARTER COMPLIANCE, SAFER HEALTHCARE.</div></div></div>`;
 /* name,CDSCO class,FDA,EU MDR,flags(e=electrical,s=sterile,w=software,p=patient contact),checks,icon */
 const D=[['Digital Thermometer','B','II','IIa','ewp','±0.1°C accuracy, battery warning, label','🌡️'],['Surgical Gloves','B','I','IIa','sp','Allergy, sterility, expiry, size','🧤'],['Hospital Bed (Manual)','A','I','I','','150 kg load, brakes, sharp edges','🛏️'],['Pulse Oximeter','B','II','IIb','ewp','SpO2 ±2%, probe biocompatibility, low battery alarm','🫰'],['ECG Machine','B','II','IIa','ewp','Leakage, EMC, software stability','📈'],['Infusion Pump','C','II','IIb','ewp','Flow ±5%, occlusion/air alarms, 4 h battery','💧'],['Ventilator','C','II','IIb','ewp','O2/pressure alarms, battery, 15+ risks','🫁'],['Pacemaker','D','III','III','swp','100-patient trial, 10-year battery, sterility','🫀'],['Heart Stent','D','III','III','sp','Blood biocompatibility, 5-year data, SAL 10^-6','🩺'],['Artificial Knee Implant','C','II','III','sp','Load test, toxicity, cleanroom, clinical','🦵'],['Stethoscope (Acoustic)','A','I','I','p','Diaphragm test, biocompatibility, UDI label'],['Digital BP Monitor (NIBP)','B','II','IIa','ewp','Cuff accuracy ±3 mmHg, overpressure release'],['Ultrasonic Nebulizer','B','II','IIa','ep','Particle size <5 µm, thermal cut-off'],['Ultrasound Scanner','B','II','IIa','ewp','TI/MI limits, probe disinfection'],['Fetal Doppler Monitor','B','II','IIa','ep','Intensity <100 mW/cm², audio, battery'],['Blood Glucose Meter','B','II','IVDR C','ew','ISO 15197 accuracy, strip lot calibration'],['Electric Suction Apparatus','B','II','IIa','ep','Vacuum gauge accuracy, overflow valve'],['Syringe Infusion Pump','C','II','IIb','ewp','Bolus ±2%, syringe detection, occlusion alarm'],['Multiparameter Monitor','C','II','IIb','ewp','Alarm delay <3 s, defibrillation proof'],['Defibrillator / AED','C','III','III','ewp','Energy ±15%, charge <8 s, rhythm analysis'],['Hemodialysis Machine','C','II','IIb','ewp','Conductivity, temperature, blood leak, air alarms'],['Electrosurgical Unit','C','II','IIb','ewp','HF leakage, neutral electrode alarm'],['Anesthesia Workstation','C','II','IIb','ewp','Hypoxic guard, vaporizer calibration, power alarm'],['Heart Valve Prosthesis','D','III','III','sp','200M-cycle durability, thrombosis data']];
-/* title,critical,applies flag,required evidence */
-const DOCS=[['Device Description',0,'','intended use;patient;class'],['Technical Specification',0,'','specification;accuracy|load|size;voltage|material|dimension'],['Risk Management (ISO 14971)',1,'','14971;severity;probability;mitigation|risk control;residual'],['Electrical Safety (IEC 60601-1)',1,'e','60601;NABL|17025;leakage;earth'],['EMC (IEC 60601-1-2)',0,'e','60601-1-2;ESD|electrostatic;radiated;conducted;surge;dip'],['Performance / Accuracy',0,'','sample;deviation;reference;result|pass'],['Software Validation (IEC 62304)',0,'w','62304;version;safety class;anomal|bug;cybersecurity'],['Biocompatibility (ISO 10993)',0,'p','10993;cytotox;sensiti;irritation'],['Sterilization Report',0,'s','ETO|ethylene|gamma|steam;SAL;10\\^-6|10-6;expiry|shelf'],['Clinical Evaluation',1,'','clinical;patient;hospital;doctor|investigator;adverse'],['ISO 13485 Certificate',1,'','13485;address;scope;expiry|valid until'],['Label & IFU',0,'','manufacturer;expiry|use by;sterile;re-?use;customer care']];
+/* title,critical,applies flag */
+const DOCS=[['Device Description',0,''],['Technical Specification',0,''],['Risk Management (ISO 14971)',1,''],['Electrical Safety (IEC 60601-1)',1,'e'],['EMC (IEC 60601-1-2)',0,'e'],['Performance / Accuracy',0,''],['Software Validation (IEC 62304)',0,'w'],['Biocompatibility (ISO 10993)',0,'p'],['Sterilization Report',0,'s'],['Clinical Evaluation',1,''],['ISO 13485 Certificate',1,''],['Label & IFU',0,'']];
 /* equipment illustrations: one drawing per device, same order as D */
 const R=(x,y,w,h,f='url(#B)',r=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`,O=(x,y,r,f='url(#B)')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,L=(d,c='#475569',w=4)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`,S=(x,y,w,h)=>R(x,y,w,h,'#0f172a',4)+L(`M${x+5} ${y+h/2}h${w*.25}l5 -${h*.3}l6 ${h*.55}l5 -${h*.25}h${w*.3}`,'#4ade80',2),M='#8B1E24',K='#475569';
 const ART=[
@@ -43,41 +43,35 @@ R(60,40,120,65)+S(95,48,70,36)+R(70,105,100,30,'#cbd5e1')+R(68,45,18,50,'#fde68a
 O(120,75,52,'#94a3b8')+O(120,75,40,'#8B1E24')+L('M120 75V35M120 75l35 20M120 75l-35 20','#fecaca',5)];
 const art=i=>`<svg viewBox="0 0 240 150" class="w-full"><defs><linearGradient id="B" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset="1" stop-color="#aab6c6"/></linearGradient></defs><ellipse cx="120" cy="137" rx="85" ry="7" opacity=".15"/>${ART[i]}</svg>`;
 let users=load('users',{}),me=null,view='Dashboard',car=0,step=1,w={},otp,tm,left=600,chart;
-let audit=load('audit',[]),list=load('list',null)||D.map((d,i)=>({name:d[0],cls:d[1],model:'MR-'+(101+i),mfr:'Sample MedTech Pvt Ltd',status:['Completed','Completed','Completed','Fix Needed','In Progress','Fix Needed','High Risk','High Risk','Fix Needed','Completed'][i]+'',at:'2026-12-'+(10+i),note:''}));
+let audit=load('audit',[]),list=load('list',[]).filter(x=>x.res&&x.res.decision),token='';
 const log=a=>{audit.unshift([new Date().toLocaleString('en-IN'),me?.email||'-',me?.role||'-',a,'Local (no server)']);save('audit',audit)};
 const toast=m=>{const t=$('#toast');t.innerHTML=m;t.classList.remove('hidden');clearTimeout(t.t);t.t=setTimeout(()=>t.classList.add('hidden'),9000)};
 const API='';let busy=false;
-function login(){clearInterval(tm);otp=null;$('#app').innerHTML=`<div class="max-w-md mx-auto mt-6 c space-y-3 shadow-xl"><img src="${BANNER}" class="w-full" alt="">${logo}<p class="text-sm">India's R&Q Authority platform. Sign in with a code sent to your email.</p><input id="em" type="email" autocomplete="email" placeholder="Email address" onkeydown="if(event.key==='Enter')sendOtp()"><select id="rl"><option>Regulatory Officer</option><option>Viewer / Consultant</option></select><p class="text-xs">Role applies to new accounts. The first account becomes Company Admin.</p><button id="sb" class="b w-full" onclick="sendOtp()">Send OTP to Email</button><div id="ob" class="hidden space-y-2"><div id="demo" class="hidden bg-red-600 text-white p-3 text-center font-bold"></div><input id="otp" class="text-center text-3xl tracking-[.4em]" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" aria-label="6-digit OTP" oninput="this.value=this.value.replace(/\\D/g,'')" onpaste="pasteOtp(event)" onkeydown="if(event.key==='Enter')verify()"><button class="b w-full" onclick="verify()">Verify & Login</button><button id="rs" class="underline" onclick="sendOtp()"></button></div></div>`}
+function login(){clearInterval(tm);otp=null;$('#app').innerHTML=`<div class="max-w-md mx-auto mt-6 c space-y-3 shadow-xl"><img src="${BANNER}" class="w-full" alt="">${logo}<p class="text-sm">India's R&Q Authority platform. Sign in with a code sent to your email.</p><input id="em" type="email" autocomplete="email" placeholder="Email address" onkeydown="if(event.key==='Enter')sendOtp()"><select id="rl"><option>Regulatory Officer</option><option>Viewer / Consultant</option></select><p class="text-xs">Role applies to new accounts. The first account becomes Company Admin.</p><button id="sb" class="b w-full" onclick="sendOtp()">Send OTP to Email</button><div id="ob" class="hidden space-y-2"><input id="otp" class="text-center text-3xl tracking-[.4em]" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" aria-label="6-digit OTP" oninput="this.value=this.value.replace(/\\D/g,'')" onpaste="pasteOtp(event)" onkeydown="if(event.key==='Enter')verify()"><button class="b w-full" onclick="verify()">Verify & Login</button><button id="rs" class="underline" onclick="sendOtp()"></button></div></div>`}
 function pasteOtp(e){e.preventDefault();e.target.value=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6)}
-async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});return{status:r.status,...await r.json()}}finally{clearTimeout(t)}}
-function demoMode(){otp.demo=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);otp.exp=Date.now()+6e5;$('#demo').textContent=`DEMO MODE (server not reachable). Your OTP: ${otp.demo} (123456 also works)`;$('#demo').classList.remove('hidden')}
-async function sendOtp(){if(busy)return;const e=$('#em').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return toast('Enter a valid email address.');busy=true;$('#sb').disabled=true;$('#sb').textContent='Sending…';const next={email:e,role:users[e]?.role||(Object.keys(users).length?$('#rl').value:'Company Admin'),isNew:!users[e]};let res,off=false;try{res=await api('/send-otp',{email:e})}catch{off=true}busy=false;if(!$('#sb'))return;$('#sb').disabled=false;$('#sb').textContent='Send OTP to Email';
-if(!off&&!res.ok)return toast(esc(res.error||'Could not send the OTP.'));otp=next;$('#ob').classList.remove('hidden');$('#demo').classList.add('hidden');$('#sb').classList.add('hidden');$('#em').readOnly=true;$('#otp').value='';$('#otp').focus();
-if(off){demoMode();toast('Demo Mode: use the code in the red banner.')}else toast('OTP sent. Check your inbox or spam folder.');
+async function api(path,data){const c=new AbortController(),t=setTimeout(()=>c.abort(),180000);try{const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data),signal:c.signal});return await r.json().catch(()=>({ok:false,error:'Server error '+r.status}))}catch(e){return{ok:false,error:e.name==='AbortError'?'The request timed out.':'Server not reachable.'}}finally{clearTimeout(t)}}
+async function sendOtp(){if(busy)return;const e=$('#em').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return toast('Enter a valid email address.');busy=true;$('#sb').disabled=true;const next={email:e,role:users[e]?.role||(Object.keys(users).length?$('#rl').value:'Company Admin'),isNew:!users[e]};const res=await api('/send-otp',{email:e});busy=false;if(!$('#sb'))return;$('#sb').disabled=false;if(!res.ok)return toast(esc(res.error));otp=next;$('#ob').classList.remove('hidden');$('#sb').classList.add('hidden');$('#em').readOnly=true;$('#otp').focus();toast('OTP sent. Check your inbox or spam folder.');
 if(!$('#chg'))$('#ob').insertAdjacentHTML('beforeend','<button id="chg" class="underline block" onclick="login()">Change email</button>');
 let s=60;const tick=()=>{const b=$('#rs');if(!b)return clearInterval(tm);b.disabled=s>0;b.textContent=s>0?`Resend OTP in ${s--}s`:'Resend OTP';if(!b.disabled)clearInterval(tm)};clearInterval(tm);tm=setInterval(tick,1000);tick()}
-async function verify(){if(busy||!otp)return;const c=$('#otp').value;if(c.length!==6)return toast('Enter all 6 digits.');if(!otp.demo){busy=true;let res;try{res=await api('/verify-otp',{email:otp.email,otp:c})}catch{busy=false;demoMode();return toast('Server unreachable. Switched to Demo Mode.')}busy=false;if(!res.ok)return toast(esc(res.error||'Wrong OTP.'))}else{if(Date.now()>otp.exp)return toast('OTP expired. Tap Resend OTP.');if(c!==otp.demo&&c!=='123456')return toast('Wrong OTP. Try again.')}
-clearInterval(tm);me={email:otp.email,role:otp.role};if(otp.isNew){users[me.email]={role:me.role};save('users',users);log('Account created')}log(otp.demo?'Login (Demo Mode)':'Login');otp=null;left=600;tm=setInterval(()=>{if(--left<=0)return out('Auto logout');if($('#tl'))$('#tl').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,0)},1000);go('Dashboard');toast('Login success.')}
-function out(a='Logout'){log(a);clearInterval(tm);me=null;w={};login()}
+async function verify(){if(busy||!otp)return;const c=$('#otp').value;if(c.length!==6)return toast('Enter all 6 digits.');busy=true;const res=await api('/verify-otp',{email:otp.email,otp:c});busy=false;if(!res.ok)return toast(esc(res.error));token=res.token;
+clearInterval(tm);me={email:otp.email,role:otp.role};if(otp.isNew){users[me.email]={role:me.role};save('users',users);log('Account created')}log('Login');otp=null;left=600;tm=setInterval(()=>{if(--left<=0)return out('Auto logout');if($('#tl'))$('#tl').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,0)},1000);go('Dashboard');toast('Login success.')}
+function out(a='Logout'){log(a);clearInterval(tm);me=null;token='';w={};login()}
 ['click','keydown','touchstart'].forEach(e=>addEventListener(e,()=>left=600));
 const NAV=['Dashboard','Submit Documents','My Assessments','Tested Equipment','Saved Assessments','Reviewer Notes','Reports','Audit & Settings'];
-const badge=s=>`<span class="px-2 text-white text-xs" style="background:${/Completed|READY|PASS/.test(s)?'#16A34A':/HIGH|High|FAIL/.test(s)?'#DC2626':'#D97706'}">${s}</span>`;
-const table=l=>`<div class="overflow-x-auto"><table class="w-full text-sm"><tr><th>Device</th><th>Model</th><th>Manufacturer</th><th>Class</th><th>Status</th><th>Date</th><th>Serial/Seal</th><th>Score</th><th></th></tr>${l.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.model)}</td><td>${esc(x.mfr)}</td><td>Class ${x.cls}</td><td>${badge(x.status)}</td><td>${x.at}</td><td>${x.res?.v?.[0]&&x.res?.v?.[3]?'Confirmed':'Not confirmed'}</td><td>${x.res?.score??'—'}</td><td><button class="underline" onclick="inspect(${list.indexOf(x)})">Inspect AI Report</button></td></tr>`).join('')}</table></div>`;
-D.forEach((d,i)=>{if(i>9&&!list.some(x=>x.name===d[0]))list.push({name:d[0],cls:d[1],model:'MR-'+(101+i),mfr:'Sample MedTech Pvt Ltd',status:i<16?'Completed':i<23?'Fix Needed':'High Risk',at:'2026-12-'+(10+i%17),note:''})});
-/* sample statuses: C=Completed, F=Fix Needed, H=High Risk */
-list.forEach(x=>{const i=+String(x.model).slice(3)-101;if(!x.res&&x.mfr==='Sample MedTech Pvt Ltd'&&i>=0&&i<24)x.status={C:'Completed',F:'Fix Needed',H:'High Risk'}['CCCFFFHHFCCCCCCCFFFFFFHH'[i]]});
+const badge=s=>`<span class="px-2 text-white text-xs" style="background:${/^(SELECTED|ACCEPTED)$/.test(s)?'#16A34A':/^(REJECTED|MISSING)$/.test(s)?'#DC2626':'#B45309'}">${esc(s)}</span>`;
+const table=l=>l.length?`<div class="overflow-x-auto"><table class="w-full text-sm"><tr><th>Device</th><th>Model</th><th>Manufacturer</th><th>Class</th><th>Decision</th><th>Date</th><th>Serial</th><th>Score</th><th></th></tr>${l.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.model)}</td><td>${esc(x.mfr)}</td><td>Class ${x.cls}</td><td>${badge(x.status)}</td><td>${x.at}</td><td>${esc(x.res.photo.serial)}</td><td>${x.res.score}</td><td><button class="underline" onclick="inspect(${list.indexOf(x)})">View report</button></td></tr>`).join('')}</table></div>`:'<p class="text-sm">No assessments yet. Start one from Submit Documents.</p>';
 let au,filt='All',sel=0;const pool=()=>D.map((d,i)=>i).filter(i=>filt==='All'||D[i][1]===filt);
 function setF(f){filt=f;car=pool()[0];slide(0)}
-function inspect(i){const x=list[i];if(x.res){sel=i;go('Reports')}else{w={type:Math.max(0,D.findIndex(d=>d[0]===x.name)),model:x.model,mfr:x.mfr};step=1;go('Submit Documents');toast('Sample record with no scan yet. Run its assessment.')}}
+function inspect(i){sel=i;go('Reports')}
 function charts(){if(!window.Chart)return;const o={maintainAspectRatio:false,animation:false},days=[...new Set(list.map(x=>x.at))].sort();
 new Chart($('#c1'),{type:'doughnut',data:{labels:['A','B','C','D'].map(c=>'Class '+c),datasets:[{data:['A','B','C','D'].map(c=>list.filter(x=>x.cls===c).length),backgroundColor:['#16A34A','#D97706','#A3262A','#DC2626']}]},options:o});
 new Chart($('#c2'),{type:'line',data:{labels:days.map(d=>d.slice(5)),datasets:[{label:'Total submissions',data:days.map(d=>list.filter(x=>x.at<=d).length),borderColor:'#8B1E24',tension:.3}]},options:o})}
 function go(v){if(!me)return;view=v;chart=null;$('#app').innerHTML=`<header class="bg-white p-3 flex flex-wrap justify-between gap-2 border-b">${logo}<div class="text-right text-sm text-[#8B1E24]">🛡 Medical Device Regulatory & Quality Assessment Platform<details><summary>Welcome, ${me.role==='Company Admin'?'Admin':esc(me.email)} · ${me.role} · <span id="tl">10:00</span></summary>${esc(me.email)} <button class="underline" onclick="out()">Logout</button></details></div></header><div class="md:flex min-h-screen"><nav class="side bg-[#8B1E24] md:w-56 shrink-0">${NAV.map(n=>`<button class="${n===v?'on':''}" onclick="go('${n}')">✚ ${n}</button>`).join('')}<button onclick="out()">⏻ Logout</button></nav><main class="flex-1 p-4 space-y-4 min-w-0" id="m"></main></div>`;page()}
 function page(){const m=$('#m'),n=s=>list.filter(x=>x.status===s).length;
-if(view==='Dashboard'){m.innerHTML=`<section class="text-white text-center px-6 py-14 md:py-20 shadow-2xl" style="background:radial-gradient(ellipse at top,#A3262A,#8B1E24 55%,#5E1217)"><div class="border border-white/30 px-4 py-10 md:px-10"><h1 class="text-4xl md:text-6xl font-bold leading-tight" style="font-family:Georgia,serif">Welcome to MedReg Intelligence</h1><div class="w-24 h-1 bg-white mx-auto my-6"></div><p class="text-xl md:text-3xl tracking-wide font-semibold">India's R&Q Authority</p><p class="mt-4 text-base md:text-xl max-w-3xl mx-auto opacity-90">Your intelligent partner for Medical Device Regulatory and Quality Assessment (CDSCO • FDA • EU MDR).</p><div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-10">${[['Total',list.length],['Ready',n('Completed')],['Fix needed',n('Fix Needed')],['High risk',n('High Risk')]].map(k=>`<button class="bg-white text-[#8B1E24] py-5 shadow-lg" onclick="go('My Assessments')"><span class="block text-4xl font-bold">${k[1]}</span><span class="uppercase text-xs tracking-widest">${k[0]}</span></button>`).join('')}</div><div class="mt-8 flex flex-wrap justify-center gap-3"><button class="bg-white text-[#8B1E24] font-semibold px-6 py-3" onclick="go('Submit Documents')">Start assessment</button><button class="border border-white px-6 py-3" onclick="go('Tested Equipment')">View tested equipment</button></div></div></section>
+if(view==='Dashboard'){m.innerHTML=`<section class="text-white text-center px-6 py-14 md:py-20 shadow-2xl" style="background:radial-gradient(ellipse at top,#A3262A,#8B1E24 55%,#5E1217)"><div class="border border-white/30 px-4 py-10 md:px-10"><h1 class="text-4xl md:text-6xl font-bold leading-tight" style="font-family:Georgia,serif">Welcome to MedReg Intelligence</h1><div class="w-24 h-1 bg-white mx-auto my-6"></div><p class="text-xl md:text-3xl tracking-wide font-semibold">India's R&Q Authority</p><p class="mt-4 text-base md:text-xl max-w-3xl mx-auto opacity-90">Your intelligent partner for Medical Device Regulatory and Quality Assessment (CDSCO • FDA • EU MDR).</p><div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-10">${[['Total',list.length],['Selected',n('SELECTED')],['Rejected',n('REJECTED')],['Retake / incomplete',n('RETAKE_PHOTO')+n('INCOMPLETE')]].map(k=>`<button class="bg-white text-[#8B1E24] py-5 shadow-lg" onclick="go('My Assessments')"><span class="block text-4xl font-bold">${k[1]}</span><span class="uppercase text-xs tracking-widest">${k[0]}</span></button>`).join('')}</div><div class="mt-8 flex flex-wrap justify-center gap-3"><button class="bg-white text-[#8B1E24] font-semibold px-6 py-3" onclick="go('Submit Documents')">Start assessment</button><button class="border border-white px-6 py-3" onclick="go('Tested Equipment')">View tested equipment</button></div></div></section>
 <div class="grid md:grid-cols-2 gap-3"><div class="c"><b>Devices by risk class</b><div class="h-52"><canvas id="c1"></canvas></div></div><div class="c"><b>Submissions trend</b><div class="h-52"><canvas id="c2"></canvas></div></div></div>
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${[['Medical Device Assessment','Evaluate compliance for your device','Submit Documents'],['Quality & Risk Review','Assess QMS and risk management','q'],['Document Verification','Validate supporting evidence','d'],['View Reports','Get detailed assessment reports','Reports']].map(a=>`<button class="c text-left border-t-4 !border-t-[#8B1E24]" onclick="${a[2]==='q'?'quality()':a[2]==='d'?"step=2;go('Submit Documents')":`go('${a[2]}')`}"><b>${a[0]}</b><br><small>${a[1]}</small></button>`).join('')}</div>
-<div class="grid xl:grid-cols-3 gap-3"><div class="c xl:col-span-2"><div class="b flex justify-between">Recent Assessments<button onclick="go('My Assessments')">View All →</button></div><input class="my-2" placeholder="Search device, maker, class or status" oninput="for(const r of this.parentNode.querySelectorAll('tr+tr'))r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase())"><div class="max-h-96 overflow-auto">${table(list)}</div></div><div class="c"><div class="b">Recent Document Submissions</div><label class="block border-2 border-dashed p-6 text-center" ondragover="event.preventDefault()" ondrop="event.preventDefault();quick(event.dataTransfer.files[0])">Drop a PDF or choose one<input type="file" accept=".pdf" onchange="quick(this.files[0])"></label>${Object.values(w.docs||{}).map(d=>`<p class="text-sm">✔ ${esc(d.file)}</p>`).join('')||'<p class="text-sm">No documents yet.</p>'}</div></div>`;charts()}
+<div class="grid xl:grid-cols-3 gap-3"><div class="c xl:col-span-2"><div class="b flex justify-between">Recent Assessments<button onclick="go('My Assessments')">View All →</button></div><input class="my-2" placeholder="Search device, maker, class or status" oninput="for(const r of this.parentNode.querySelectorAll('tr+tr'))r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase())"><div class="max-h-96 overflow-auto">${table(list)}</div></div><div class="c"><div class="b">Recent Document Submissions</div><select id="qd" class="my-2">${DOCS.map((x,i)=>applies(i)?`<option value="${i}">${x[0]}</option>`:'').join('')}</select><input type="file" accept=".pdf,image/*" onchange="quick(this.files[0])">${Object.values(w.docs||{}).map(d=>`<p class="text-sm">${esc(d.name)}</p>`).join('')}</div></div>`;charts()}
 else if(view==='Submit Documents')wizard();
 else if(view==='My Assessments'||view==='Saved Assessments')m.innerHTML=`<h2>${view}</h2><div class="c">${table(view[0]==='M'?list:list.filter(x=>x.res))}</div>`;
 else if(view==='Tested Equipment'){m.innerHTML=`<h2>Equipment tested in this software</h2><div id="car" class="c text-center max-w-2xl mx-auto"></div><input placeholder="Search" oninput="document.querySelectorAll('.k').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"><div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">${D.map((d,i)=>`<div class="c k">${art(i)}<b>${d[0]}</b><br>CDSCO ${d[1]} | FDA ${d[2]} | EU ${d[3]}<br><small>${d[5]}</small><br><button class="underline" onclick="w={type:${i}};step=1;go('Submit Documents')">Assess this device</button></div>`).join('')}</div><p class="text-xs">Indicative classes. Confirm against the current CDSCO list, FDA product code and EU MDR Annex VIII.</p>`;equip()}
@@ -89,154 +83,49 @@ function equip(){slide(0);clearInterval(au);au=setInterval(()=>{const c=$('#car'
 function slide(s){if(!$('#car'))return;const p=pool(),i=p[(Math.max(0,p.indexOf(car))+s+p.length)%p.length],d=D[car=i];$('#car').innerHTML=`<div class="flex gap-1 justify-center flex-wrap">${['All','A','B','C','D'].map(f=>`<button class="px-3 text-xs border ${f===filt?'b':''}" onclick="setF('${f}')">${f==='All'?f:'Class '+f}</button>`).join('')}</div><div class="relative select-none" style="background:radial-gradient(circle,#fff,#e8ebf0)">${art(i)}<img src="images/${i+1}.jpg" alt="" onerror="this.remove()" class="absolute inset-0 w-full h-full object-contain bg-white"></div><div class="flex justify-between items-center"><button class="b" aria-label="Previous" onclick="slide(-1)">‹</button><div><b>${d[0]}</b><br><small>CDSCO ${d[1]} · FDA ${d[2]} · EU ${d[3]} · ${p.indexOf(i)+1}/${p.length}</small></div><button class="b" aria-label="Next" onclick="slide(1)">›</button></div><p class="text-sm">${d[5]}</p>`}
 function quality(){$('#m').innerHTML=`<h2>Quality & risk review</h2>${['ISO 13485:2016 quality manual and document control','Design controls and design history file','ISO 14971:2019 risk management file','Supplier evaluation','CAPA and complaint handling','Post-market surveillance and vigilance','US QMSR (21 CFR 820, effective 2 Feb 2026)','India MDR 2017 Fifth Schedule QMS'].map(t=>`<label class="c flex gap-2"><input type="checkbox" class="!w-auto" onchange="$('#qs').textContent=document.querySelectorAll('#m :checked').length">${t}</label>`).join('')}<b>Self-declared: <span id="qs">0</span>/8</b>`}
 const applies=(i,t=w.type??0)=>!DOCS[i][2]||D[t][4].includes(DOCS[i][2]);
-function wizard(){const m=$('#m');if(me.role[0]==='V')return m.innerHTML='<div class="c">Upload is locked for Viewer / Consultant.</div>';w.docs??={};w.type??=0;const d=D[w.type],head=`<h2>Step ${step} of 4: ${['Device information','Documents','Verification','Run assessment'][step-1]}</h2>`;
-if(step===1)m.innerHTML=head+`<div class="c space-y-2"><select onchange="w.type=+this.value;w.docs={};wizard()">${D.map((x,i)=>`<option value="${i}" ${i===w.type?'selected':''}>${x[0]}</option>`).join('')}</select><p>Auto classification: <b>CDSCO Class ${d[1]}</b></p>${[['model','Model'],['mfr','Manufacturer'],['use','Intended use']].map(f=>`<input placeholder="${f[1]}" value="${esc(w[f[0]])}" oninput="w.${f[0]}=this.value">`).join('')}<label>Machine photo<input type="file" accept="image/*" onchange="w.photo=URL.createObjectURL(this.files[0]);wizard()"></label>${w.photo?`<img src="${w.photo}" class="h-32">`:''}<button class="b" onclick="w.model&&w.mfr?(step=2,wizard()):toast('Enter model and manufacturer.')">Continue</button></div>`;
-else if(step===2)m.innerHTML=head+`<button class="b" onclick="demo()">Load sample documents</button><div class="grid md:grid-cols-2 gap-2">${DOCS.map((x,i)=>`<div class="c"><b>${i+1}. ${x[0]}</b> ${x[1]?'(critical)':''}<br>${applies(i)?`<input type="file" accept=".pdf" onchange="read(${i},this.files[0])"><small>${esc(w.docs[i]?.file||'Missing')}</small>`:'<small>Not applicable to this device</small>'}</div>`).join('')}</div><button class="b" onclick="step=3;wizard()">Continue</button>`;
-else if(step===3)m.innerHTML=head+`<div class="c space-y-2">${w.photo?`<img src="${w.photo}" class="h-40">`:'No photo uploaded.'}<p>Check the photo and documents yourself, then tick what you confirmed.</p>${['Serial number','Lot number','Warranty / guarantee validity','Authorised signature and seal'].map((t,i)=>`<label class="flex gap-2"><input type="checkbox" class="!w-auto" onchange="(w.v??=[])[${i}]=this.checked" ${w.v?.[i]?'checked':''}>${t}</label>`).join('')}<button class="b" onclick="step=4;wizard()">Continue</button></div>`;
-else m.innerHTML=head+`<button class="b" onclick="scan()">Run rule-engine scan</button>`}
-async function read(i,f){if(!f)return;try{const p=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';for(let n=1;n<=p.numPages;n++)t+=(await(await p.getPage(n)).getTextContent()).items.map(x=>x.str).join(' ')+' ';w.docs??={};w.docs[i]={file:f.name,text:t};log('Upload: '+f.name);toast(t.trim()?'Read '+esc(f.name):'No text found. Scanned PDFs need OCR first.');page()}catch{toast('Could not read that PDF.')}}
-function quick(f){if(me.role[0]==='V')return toast('Upload is locked for Viewers.');if(!f)return;const i=DOCS.findIndex(d=>f.name.toLowerCase().includes(d[0].split(' ')[0].toLowerCase()));read(i<0?0:i,f)}
-function demo(){w.docs={};DOCS.forEach((d,i)=>{if(!applies(i))return;let t=d[3].split(';').map(x=>x.split('|')[0].replace('\\^','^').replace('-?','-')).join(' ');if(i===2)t+=' R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15';if(i===3)t+=' patient leakage 45 uA, report date 2025-03-10';if(i===9)t+=' 120 patients';if(i===10)t+=' expiry 2028-05-30';if(i===4)t=t.replace('surge','');w.docs[i]={file:'SAMPLE '+d[0]+'.pdf',text:t}});log('Sample documents loaded');wizard()}
-function check(i){const t=w.docs[i]?.text||'',c=D[w.type][1];if(!t)return{s:0,why:'Document missing or unreadable'};const miss=DOCS[i][3].split(';').filter(k=>!RegExp(k,'i').test(t));let s=Math.round(100*(1-miss.length/DOCS[i][3].split(';').length)),why=miss.length?['Not found: '+miss.join(', ').replace(/\\/g,'')]:[];const fail=r=>{s=Math.min(s,40);why.push(r)};
-if(i===2&&new Set(t.match(/\bR\d+\b/g)).size<10)fail('Fewer than 10 risks numbered R1, R2…');
-if(i===3){const l=t.match(/patient leakage\D{0,20}(\d+)\s*[uµμ]A/i),y=t.match(/report date\D{0,9}(\d{4}-\d\d-\d\d)/i);if(!l||+l[1]>100)fail('Patient leakage missing or above 100 µA');if(!y||Date.now()-new Date(y[1])>946e8)fail('Report date missing or older than 3 years')}
-if(i===9&&c==='D'){const p=t.match(/(\d+)\s*patients/i);if(!p||+p[1]<(w.type===7?100:50))fail('Patient number below target')}
-if(i===10){const x=t.match(/(?:expiry|valid until)\D{0,9}(\d{4}-\d\d-\d\d)/i);if(!x||new Date(x[1])<Date.now())fail('Certificate expiry missing or past')}
-return{s,why:why.join('; ')||'Expected terms found. Human review still needed.'}}
-function scan(){const rows=DOCS.map((d,i)=>applies(i)?{i,n:d[0],crit:d[1],...check(i)}:null).filter(Boolean);let score=Math.round(rows.reduce((a,r)=>a+r.s,0)/rows.length);const cf=rows.some(r=>r.crit&&r.s<50);if(cf)score=Math.min(score,60);score=Math.min(score,95);
-const g=a=>{const r=rows.filter(x=>a.includes(x.i));return r.length?Math.round(r.reduce((s,x)=>s+x.s,0)/r.length):null},d=D[w.type],verdict=score<50?'DO NOT APPLY - HIGH RISK':score>=80&&!cf&&[0,1,2,3].every(i=>w.v?.[i])?'READY TO APPLY':'FIX AND APPLY';
-list.unshift({name:d[0],cls:d[1],model:w.model||'-',mfr:w.mfr||'-',at:new Date().toISOString().slice(0,10),note:'',status:score<50?'High Risk':verdict[0]==='R'?'Completed':'Fix Needed',res:{score,verdict,rows,v:w.v||[],labels:['Safety','Risk Mgmt','Clinical','Labelling','Software','Performance','Quality System'],axes:[g([3,4,7,8]),g([2]),g([9]),g([11]),g([6]),g([0,1,5]),g([10])]}});sel=0;save('list',list);log('AI scan: '+d[0]+' '+score);step=1;go('Reports')}
-function report(){const x=list[sel]?.res?list[sel]:list.find(y=>y.res);if(!x)return $('#m').innerHTML=`<div class="c">No report yet. <button class="b" onclick="go('Submit Documents')">Start an assessment</button></div>`;const r=x.res,col=r.score>=80?'#16A34A':r.score>=50?'#D97706':'#DC2626';
-$('#m').innerHTML=`<div id="rep" class="c space-y-3">${logo}<h2>Pre-submission screening: ${esc(x.name)} ${esc(x.model)}</h2><p>${esc(x.mfr)} · Class ${x.cls} · ${x.at}</p><div class="text-4xl font-bold" style="color:${col}">${r.score}/100</div><div class="h-3 bg-gray-200"><div class="h-3" style="width:${r.score}%;background:${col}"></div></div>${badge(r.verdict)}<div class="max-w-md mx-auto"><canvas id="rd"></canvas></div><table class="w-full text-sm"><tr><th>Document</th><th>Result</th><th>Finding</th></tr>${r.rows.map(a=>`<tr><td>${a.n}</td><td>${badge(a.s>=80?'PASS':a.s>=50?'WARNING':'FAIL')} ${a.s}</td><td>${esc(a.why)}</td></tr>`).join('')}</table><p><b>Manual checks:</b> ${['Serial','Lot','Warranty','Sign/Seal'].map((t,i)=>t+': '+(r.v[i]?'confirmed':'not confirmed')).join(' | ')}</p><b>Top fixes</b><ol class="list-decimal pl-5">${r.rows.filter(a=>a.s<80).sort((a,b)=>b.crit-a.crit||a.s-b.s).slice(0,5).map(a=>`<li>${a.n}: ${esc(a.why)}</li>`).join('')||'<li>No gaps flagged by keyword rules.</li>'}</ol><p class="text-xs">Automated keyword screening only. It is not a CDSCO, FDA or EU notified body decision and this product is not affiliated with them. A qualified RA/QA professional must review every document.</p></div>${me.role[0]==='V'?'<p>Download is locked for your role.</p>':`<button class="b" onclick="log('Report download');print()">Download / Print PDF Report</button>`}`;
-new Chart($('#rd'),{type:'radar',data:{labels:r.labels||['Documentation','Risk','Electrical & EMC','Performance & SW','Bio & sterility','Clinical','QMS'],datasets:[{label:'Score (N/A shown as blank)',data:r.axes,borderColor:'#8B1E24',backgroundColor:'#8B1E2433'}]},options:{animation:false,scales:{r:{min:0,max:100}}}})}
-if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';login();
-</script>
-  <script>
-/* ===== MedReg AI Patch: Gemini verification ===== */
-const _origRead=read,_origScan=scan,_origReport=report;
-const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
-document.addEventListener('change',async e=>{
-  const f=e.target.files&&e.target.files[0];
-  if(f&&f.type.startsWith('image/')){w.photoFile={name:f.name,mimeType:f.type,kind:'photo',data:await b64(f)};
-    toast('Photo ready. AI will check the label and serial number.');}
-},true);
-
-read=async function(i,f){
-  if(!f)return;
-  await _origRead(i,f);
-  try{
-    const data=await b64(f);
-    w.docs[i]={...(w.docs[i]||{}),file:f.name,mimeType:f.type||'application/pdf',kind:'document',data};
-    toast('AI instant check: '+esc(f.name)+' ...');
-    const r=await api('/api/verify',{mode:'instant',
-      device:{deviceName:D[w.type][0],model:w.model,manufacturer:w.mfr,deviceClass:D[w.type][1]},
-      files:[{name:f.name,mimeType:f.type||'application/pdf',kind:'document',data}]});
-    if(r.ok){const d=(r.result.documents||[])[0]||{};
-      w.docs[i].ai=d;
-      toast('Instant check: <b>'+esc(d.status||r.result.decision)+'</b> '+esc(d.reason_en||''));
-    }else toast('AI check failed: '+esc(r.error||''));
-  }catch(e){toast('AI instant check could not run. It will retry during the scan.')}
-  page();
-};
-
-scan=async function(){
-  const files=Object.values(w.docs||{}).filter(d=>d&&d.data)
-    .map(d=>({name:d.file,mimeType:d.mimeType||'application/pdf',kind:'document',data:d.data}));
-  if(w.photoFile)files.push(w.photoFile);
-  if(!files.length){toast('Upload a document or photo for AI verification. Sample documents run the rule scan only.');return _origScan()}
-  toast('AI verification in progress. Please wait 30-60 seconds.');
-  try{
-    const r=await api('/api/verify',{mode:'full',
-      device:{deviceName:D[w.type][0],model:w.model,manufacturer:w.mfr,deviceClass:D[w.type][1],intendedUse:w.use},
-      files});
-    if(!r.ok)throw new Error(r.error||'AI failed');
-    _origScan();
-    const x=list[0];x.res.ai=r.result;
-    if(r.result.decision==='REJECTED'){x.res.verdict='REJECTED - FIX AND APPLY';x.status='Fix Needed'}
-    if(r.result.decision==='SELECTED'&&x.res.score>=80)x.res.verdict='SELECTED - READY TO APPLY';
-    if(r.result.decision==='RETAKE_PHOTO')x.res.verdict='RETAKE PHOTO';
-    save('list',list);log('Gemini AI: '+r.result.decision);report();
-  }catch(e){toast('AI verification failed: '+esc(e.message)+'. Showing rule scan result.');_origScan()}
-};
-
-function aiX(){return list[sel]?.res?list[sel]:list.find(y=>y.res)}
-function aiHtml(x){const a=x.res.ai;if(!a)return'';
-  let h='<div class="c space-y-2"><h2>AI Verification: '+esc(a.decision)+'</h2>';
-  h+='<p>'+esc(a.summary_en)+'</p>';
-  if(a.extracted)h+='<p><b>Model:</b> '+esc(a.extracted.model)+' | <b>Manufacturer:</b> '+esc(a.extracted.manufacturer)+' | <b>Serial:</b> '+esc(a.extracted.serial)+'<br><b>Markings:</b> '+esc((a.extracted.markings||[]).join(', '))+'</p>';
-  h+='<table class="w-full text-sm"><tr><th>Document</th><th>Status</th><th>Expiry</th><th>Reason</th></tr>';
-  (a.documents||[]).forEach(d=>{h+='<tr><td>'+esc(d.name)+'</td><td>'+esc(d.status)+'</td><td>'+esc(d.expiry_date)+'</td><td>'+esc(d.reason_en)+'</td></tr>'});
-  h+='</table>';
-  if((a.missing_documents||[]).length)h+='<p><b>Missing documents:</b> '+esc(a.missing_documents.join(', '))+'</p>';
-  const qr='https://api.qrserver.com/v1/create-qr-code/?size=130x130&data='+encodeURIComponent('MedReg | '+x.name+' | '+x.model+' | '+a.decision+' | '+x.at);
-  h+='<img src="'+qr+'"><br><small>Scan to verify report details</small><br>';
-  h+='<button class="b" onclick="aiEmail()">Email Report + Calendar Alert</button> ';
-  h+='<button class="b" onclick="aiExcel()">Excel</button> ';
-  h+='<button class="b" onclick="aiWhats()">WhatsApp</button> ';
-  h+='<button class="b" onclick="print()">Inspection Pack PDF</button></div>';
-  return h}
-
-report=function(){_origReport();const x=aiX();
-  if(x&&x.res.ai)$('#m').insertAdjacentHTML('beforeend',aiHtml(x))};
-
-function aiIcs(x){const al=(x.res.ai.expiry_alerts||[]).filter(a=>a.expiry_date);if(!al.length)return null;
-  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//MedReg//EN\r\n';
-  al.forEach((a,i)=>{s+='BEGIN:VEVENT\r\nUID:medreg-'+Date.now()+'-'+i+'@medreg\r\nDTSTART;VALUE=DATE:'+a.expiry_date.replace(/-/g,'')+'\r\nSUMMARY:Expiry: '+a.document+' ('+x.name+')\r\n';
-    [90,30,7].forEach(d=>{s+='BEGIN:VALARM\r\nTRIGGER:-P'+d+'D\r\nACTION:DISPLAY\r\nDESCRIPTION:Expiry in '+d+' days: '+a.document+'\r\nEND:VALARM\r\n'});
-    s+='END:VEVENT\r\n'});
-  s+='END:VCALENDAR';return{name:'Expiry_Alerts.ics',content:btoa(unescape(encodeURIComponent(s)))}}
-
-async function aiEmail(){const x=aiX(),atts=[];const ics=aiIcs(x);if(ics)atts.push(ics);
-  toast('Sending report email...');
-  const r=await api('/api/report',{applicantEmail:me.email,
-    subject:'MedReg Report - '+x.name+' '+x.model+' - '+x.res.ai.decision,
-    html:aiHtml(x)+(ics?'<p><b>Calendar file attached:</b> open it to get expiry alerts 90, 30 and 7 days before.</p>':''),
-    text:x.res.ai.decision+' - '+x.res.ai.summary_en,attachments:atts});
-  toast(r.ok?'Report sent to: '+esc((r.sentTo||[]).join(', ')):'Mail failed: '+esc(r.error||''))}
-
-function aiExcel(){const x=aiX();let csv='Document,Status,Expiry,Reason\n';
-  (x.res.ai.documents||[]).forEach(d=>{csv+=[d.name,d.status,d.expiry_date,'"'+String(d.reason_en||'').replace(/"/g,'""')+'"'].join(',')+'\n'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download=x.name.replace(/\W+/g,'_')+'_'+x.model+'_Report.csv';a.click()}
-
-function aiWhats(){const x=aiX();window.open('https://wa.me/?text='+encodeURIComponent(
-  'MedReg Report: '+x.name+' '+x.model+' - '+x.res.ai.decision+'\n'+x.res.ai.summary_en))}
-</script>
-<script>
-/* Back button for wizard steps */
-function addBackBtn(){
-  const btns=[...document.querySelectorAll('button')];
-  const cont=btns.find(b=>['Continue','Run rule-engine scan'].includes(b.textContent.trim()));
-  if(!cont||document.getElementById('backBtn'))return;
-  if(typeof step==='undefined'||step<=1)return;
-  const back=document.createElement('button');
-  back.id='backBtn';
-  back.className=cont.className;
-  back.textContent='← Back';
-  back.style.marginRight='8px';
-  back.onclick=()=>{step=Math.max(1,step-1);wizard()};
-  cont.parentNode.insertBefore(back,cont);
-}
-new MutationObserver(addBackBtn).observe(document.body,{childList:true,subtree:true});
-addBackBtn();
-</script>
-<script>
-/* Photo detection fix */
-document.addEventListener('change',async e=>{
-  const f=e.target.files&&e.target.files[0];
-  if(!f)return;
-  const isImg=f.type.startsWith('image/')||/\.(jpg|jpeg|png|webp|heic)$/i.test(f.name);
-  if(!isImg)return;
-  const data=await new Promise((res,rej)=>{
-    const r=new FileReader();
-    r.onload=()=>res(r.result.split(',')[1]);
-    r.onerror=rej;
-    r.readAsDataURL(f);
-  });
-  w.photoFile={name:f.name,mimeType:f.type||'image/jpeg',kind:'photo',data};
-  w.photoName=f.name;
-  w.hasPhoto=true;
-  toast('Photo uploaded: '+esc(f.name));
-},true);
-</script>
-</body></html>
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
+async function pack(f,kind){let b=f;if(/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size>2e6){const im=await createImageBitmap(f),k=Math.min(1,2600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);b=await new Promise(r=>c.toBlob(r,'image/jpeg',.92))}
+if(b.size>14e6)throw Error('File is over 14 MB. Upload a smaller copy.');const ext=f.name.split('.').pop().toLowerCase();return{name:f.name,kind,mimeType:b.type||(ext==='pdf'?'application/pdf':'image/'+ext),data:await b64(b),size:b.size}}
+const device=()=>({deviceName:D[w.type][0],deviceClass:D[w.type][1],model:w.model,manufacturer:w.mfr,intendedUse:w.use,requiredDocuments:DOCS.filter((x,i)=>applies(i)).map(x=>x[0])});
+async function setPhoto(f){if(!f)return;try{w.photo=await pack(f,'photo');log('Photo upload: '+f.name)}catch(e){toast(esc(e.message))}wizard()}
+const preview=()=>w.photo?`<img src="data:${w.photo.mimeType};base64,${w.photo.data}" class="max-h-64" alt="Machine photo">`:'<p>No photo uploaded.</p>';
+const photoInput=()=>`<label class="block">Machine photo (show the label clearly)<input type="file" accept="image/*" onchange="setPhoto(this.files[0])"></label>`;
+const note=d=>!d?'Not uploaded':`${esc(d.name)}<br>`+(d.ai?`${badge(d.ai.status)} ${esc(d.ai.reason_en)}`:d.err?`<span class="text-red-700">${esc(d.err)}</span>`:'AI is checking…');
+async function read(i,f){if(!f)return;const W=w;let d;try{d=W.docs[i]={...await pack(f,'document'),title:DOCS[i][0]}}catch(e){return toast(esc(e.message))}log('Upload: '+f.name);if(view==='Submit Documents')wizard();
+try{const r=await api('/api/verify',{mode:'instant',device:device(),files:[d]});if(!r.ok)throw Error(r.error);d.ai=r.result.documents[0];if(!d.ai)throw Error('AI returned no document result.')}catch(e){d.err='AI check failed: '+e.message}
+if(w===W&&W.docs[i]===d){toast(esc(d.name)+': '+note(d));if(view==='Submit Documents'&&step===2)wizard()}}
+function quick(f){if(me.role[0]==='V')return toast('Upload is locked for Viewers.');if(!f)return;const i=+$('#qd').value;w.docs??={};w.type??=0;step=2;go('Submit Documents');read(i,f)}
+const back=()=>`<button class="b mr-2" onclick="step--;wizard()">← Back</button>`;
+function wizard(){const m=$('#m');if(me.role[0]==='V')return m.innerHTML='<div class="c">Upload is locked for Viewer / Consultant.</div>';w.docs??={};w.type??=0;const d=D[w.type],head=`<h2>Step ${step} of 4: ${['Device information','Documents','Photo review','Run AI verification'][step-1]}</h2>`;
+if(step===1)m.innerHTML=head+`<div class="c space-y-2"><select onchange="w.type=+this.value;w.docs={};wizard()">${D.map((x,i)=>`<option value="${i}" ${i===w.type?'selected':''}>${x[0]}</option>`).join('')}</select><p>Indicative classification: <b>CDSCO Class ${d[1]}</b></p>${[['model','Model'],['mfr','Manufacturer'],['use','Intended use']].map(f=>`<input placeholder="${f[1]}" value="${esc(w[f[0]])}" oninput="w.${f[0]}=this.value">`).join('')}${photoInput()}${preview()}<button class="b" onclick="w.model&&w.mfr?(step=2,wizard()):toast('Enter model and manufacturer.')">Continue</button></div>`;
+else if(step===2)m.innerHTML=head+`<div class="grid md:grid-cols-2 gap-2">${DOCS.map((x,i)=>`<div class="c"><b>${i+1}. ${x[0]}</b> ${x[1]?'(critical)':''}<br>${applies(i)?`<input type="file" accept=".pdf,image/*" onchange="read(${i},this.files[0])"><small>${note(w.docs[i])}</small>`:'<small>Not applicable to this device</small>'}</div>`).join('')}</div>${back()}<button class="b" onclick="step=3;wizard()">Continue</button>`;
+else if(step===3)m.innerHTML=head+`<div class="c space-y-2">${preview()}${photoInput()}${back()}<button class="b" onclick="w.photo?(step=4,wizard()):toast('Upload the machine photo.')">Continue</button></div>`;
+else m.innerHTML=head+`<div class="c space-y-2"><p>The photo and ${Object.keys(w.docs).length} document(s) will be sent together to the AI.</p><p id="st" class="font-semibold">${w.running?'AI verification in progress…':''}</p>${back()}<button class="b" onclick="scan()">Run AI verification</button></div>`}
+async function scan(){if(w.running)return;const W=w,docs=Object.values(W.docs),files=[W.photo,...docs];
+if(!W.photo||!docs.length)return toast('Upload the machine photo and at least one document.');if(files.reduce((a,f)=>a+f.size,0)>14e6)return toast('All files together exceed 14 MB. Upload smaller copies.');
+W.running=true;wizard();const d=D[W.type];
+try{const r=await api('/api/verify',{mode:'full',device:device(),files});if(!r.ok)throw Error(r.error);const a=r.result;W.running=false;if(!me)return;
+list.unshift({name:d[0],cls:d[1],model:W.model,mfr:W.mfr,at:new Date().toISOString().slice(0,10),note:'',status:a.decision,res:a});sel=0;save('list',list);log('AI verification: '+d[0]+' '+a.decision);if(w===W){w={};step=1}go('Reports')}
+catch(e){W.running=false;log('AI verification failed');if(w===W&&$('#st'))$('#st').innerHTML=`<span class="text-red-700">${esc(e.message)}</span>`;toast(esc(e.message))}}
+const yn=v=>v===true?'Yes':v===false?'No':'Not determined';
+const tbl=(h,rows)=>`<table style="width:100%;border-collapse:collapse" class="text-sm"><tr>${h.map(c=>`<th style="border:1px solid #ddd;padding:5px;text-align:left">${c}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td style="border:1px solid #ddd;padding:5px">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+const current=()=>list[sel]||list[0];
+function body(x){const a=x.res,p=a.photo,c=a.cross_check,qr='https://api.qrserver.com/v1/create-qr-code/?size=130x130&data='+encodeURIComponent(['MedReg',x.name,x.model,a.decision,a.score,x.at].join(' | '));
+return`<h2>AI screening: ${esc(x.name)} ${esc(x.model)}</h2><p>${esc(x.mfr)} · Class ${x.cls} · ${x.at}</p><p style="font-size:28px"><b>${esc(a.decision)}</b> · ${a.score}/100</p><p>${esc(a.summary_en)}</p>
+<h3><b>Photo analysis</b></h3>${tbl(['Readable','Model','Manufacturer','Serial','Lot','Markings'],[[yn(p.readable),p.model,p.manufacturer,p.serial,p.lot,p.markings.join(', ')]])}<p>${esc(p.reason_en)}</p>
+<h3><b>Cross-check</b></h3>${tbl(['Model match','Manufacturer match','Serial match'],[[yn(c.model_match),yn(c.manufacturer_match),yn(c.serial_match)]])}<p>${esc(c.reason_en)}</p>
+<h3><b>Documents</b></h3>${tbl(['Document','Status','Expiry','Signature','Seal','Reason'],a.documents.map(d=>[d.name,d.status,d.expiry_date||'-',d.status==='MISSING'?'-':yn(d.signature),d.status==='MISSING'?'-':yn(d.seal),d.reason_en]))}
+<p><b>Missing documents:</b> ${esc(a.missing_documents.join(', ')||'None')}</p><img src="${qr}" width="130" height="130" alt="QR summary"><p style="font-size:12px">AI-assisted pre-submission screening. It is not a CDSCO, FDA or notified body decision. A qualified RA/QA professional must confirm it.</p>`}
+function report(){const x=current();if(!x)return $('#m').innerHTML=`<div class="c">No report yet. <button class="b" onclick="go('Submit Documents')">Start an assessment</button></div>`;
+$('#m').innerHTML=`<div id="rep" class="c space-y-3 overflow-x-auto">${logo}${body(x)}</div>${me.role[0]==='V'?'<p>Download is locked for your role.</p>':`<div class="flex flex-wrap gap-2">${[['aiEmail','Email Report + Calendar'],['aiExcel','Excel export'],['aiWhats','WhatsApp share'],['aiPrint','Print / Inspection Pack PDF']].map(b=>`<button class="b" onclick="${b[0]}()">${b[1]}</button>`).join('')}</div>`}`}
+function ics(x){const al=x.res.expiry_alerts.filter(a=>/^\d{4}-\d\d-\d\d$/.test(a.expiry_date));if(!al.length)return null;const t=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\s+/g,' ');
+const ev=al.map((a,i)=>['BEGIN:VEVENT',`UID:medreg-${Date.now()}-${i}@medreg`,'DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;VALUE=DATE:'+a.expiry_date.replace(/-/g,''),`SUMMARY:Expiry: ${t(a.document)} (${t(x.name)})`,...[90,30,7].flatMap(n=>['BEGIN:VALARM',`TRIGGER:-P${n}D`,'ACTION:DISPLAY',`DESCRIPTION:Expiry in ${n} days`,'END:VALARM']),'END:VEVENT'].join('\r\n'));
+return{name:'Expiry_Alerts.ics',content:btoa(unescape(encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MedReg//EN',...ev,'END:VCALENDAR'].join('\r\n'))))}}
+async function aiEmail(){const x=current(),c=ics(x);toast('Sending report…');try{const r=await api('/api/report',{subject:`MedReg Report - ${x.name} ${x.model} - ${x.res.decision}`,html:body(x),text:x.res.decision+': '+x.res.summary_en,attachments:c?[c]:[]});if(!r.ok)throw Error(r.error);log('Report emailed');toast('Report sent to '+esc(r.sentTo.join(', '))+(c?' with calendar alerts.':'. No expiry dates were found.'))}catch(e){toast('Email failed: '+esc(e.message))}}
+function aiExcel(){const x=current(),a=x.res;if(!window.XLSX)return toast('Excel library did not load. Check your connection.');const b=XLSX.utils.book_new(),add=(n,r)=>XLSX.utils.book_append_sheet(b,XLSX.utils.aoa_to_sheet(r),n);
+add('Summary',[['Device',x.name],['Model',x.model],['Manufacturer',x.mfr],['Decision',a.decision],['Score',a.score],['Reason',a.summary_en],['Photo serial',a.photo.serial],['Photo lot',a.photo.lot],['Photo reason',a.photo.reason_en],['Cross-check',a.cross_check.reason_en],['Missing',a.missing_documents.join(', ')]]);
+add('Documents',[['Document','Status','Expiry','Signature','Seal','Reason'],...a.documents.map(d=>[d.name,d.status,d.expiry_date,yn(d.signature),yn(d.seal),d.reason_en])]);XLSX.writeFile(b,'MedReg_Report.xlsx');log('Excel export')}
+function aiWhats(){const x=current();window.open('https://wa.me/?text='+encodeURIComponent(`MedReg Report: ${x.name} ${x.model} - ${x.res.decision} (${x.res.score}/100)\n${x.res.summary_en}`))}
+function aiPrint(){log('Report print');print()}
+login();
+</script></body></html>
